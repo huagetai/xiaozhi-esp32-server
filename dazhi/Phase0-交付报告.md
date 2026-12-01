@@ -79,7 +79,9 @@ python -m device_simulator load --url ws://127.0.0.1:8000/xiaozhi/v1/ \
 | 模拟器编码器黄金向量 | 通过（网关帧、UDP 头 + AES-CTR、HMAC token、MQTT 凭据） |
 | OTA 契约 | 通过（WebSocket / MQTT 两个分支） |
 | Python 网关兼容路径 | 通过（16 字节头收、发双向） |
-| MQTT+UDP 真实网关 | 通过（网关 `93f026a`，hello/listen/UDP 加密音频 3/3；网关日志确认解密转发） |
+| MQTT+UDP 模拟器联调 | 通过（网关 `93f026a`，hello/listen/UDP 加密音频 3/3；网关日志确认解密转发） |
+| 真实 ESP32-S3 WebSocket | 通过（`bread-compact-wifi` 2.6.0，Docker 全模块，7 类消息 + ASR/LLM/TTS 对话） |
+| 真实 ESP32-S3 MQTT+UDP | 通过（同一设备重启 OTA 后走 MQTT：鉴权、MCP 6 个工具、UDP 上行、TTS 下行、ASR/LLM 全链路；用户确认设备实际出声） |
 | 进程内真服务端集成 | 通过（hello/ping/abort/listen/非法 JSON/MCP/网关 URL） |
 | CLI 全用例 | 8/8 通过 |
 | 压测基线 | 500/500 成功，已归档 |
@@ -102,6 +104,11 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 
 网关日志同时记录 `收到UDP音频数据 ... 转发到WebSocket，长度: 3, 时间戳: ..., 序列号: 1`，证明 UDP 头与 AES-128-CTR 解密正确；Python 侧收到 `连接来自:MQTT网关`、hello、listen 与 MCP `tools/list` 响应。
 
+实机验证记录（2026-12-01，ESP32-S3 `bread-compact-wifi` 2.6.0）：
+
+- WebSocket：`protocol-version:1`，hello 携带 `mcp/mcp_20260728/udp_probe/glyph_push/text_font`，设备 MCP 返回 6 个工具；ASR/LLM/TTS 完整对话。
+- MQTT+UDP：重启后 OTA 返回 `mqtt.endpoint=192.168.0.100:1883`，固件优先 MQTT；网关日志出现 `通话开始` 与 UDP hello（`transport:udp`、`udp.server=192.168.0.100:8884`），上行 Opus 约 143 字节/包、sequence 递增；ASR 识别“在对你进行测试”、LLM 回复、TTS 下发均正常。
+
 说明：本地开发环境的完整 `pytest tests/` 受 pytest 9 + anyio 插件兼容性问题阻断（`test_current_time.py` 收集报错，与本阶段改动无关），因此只跑了 `tests/simulator`；CI 使用既有 Python 3.10 环境执行全量用例。
 
 ## 3. G0 门禁状态
@@ -109,15 +116,15 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 | G0 条件 | 状态 |
 |---|---|
 | 契约文档评审通过 | 文档已交付，评审待进行 |
-| 模拟器跑通现有两种接入 | WS 直连、网关上游已在 CI 覆盖；MQTT+UDP 设备经真实网关（`93f026a`）联调，hello/listen/UDP 音频 3/3 通过 |
+| 模拟器跑通现有两种接入 | 通过：WS 直连、网关上游、MQTT+UDP 模拟器；实机 WS 与实机 MQTT+UDP 也已跑通 |
 | CI 全绿 | 工作流已更新，待实际 CI 运行确认 |
 
 ## 4. 未闭环与风险
 
 | 项 | 说明 | 建议 |
 |---|---|---|
-| 真实网关联调 | 已完成本地网关 hello、listen、UDP 解密转发验证；尚未接真实 ESP32 和真实语音模型做双向音频 | 在目标环境跑一轮完整对话 |
-| 网关 token username 对齐 | 网关生成 WS token 的 `username` 可能是下划线 MAC，Python 用 `device-id` 头（冒号 MAC）校验 | 联调时重点验证；必要时在网关侧修正 |
+| 真实网关联调 | 已完成模拟器 + 真实 ESP32-S3 的 WS/MQTT+UDP 全链路验证 | 无（Phase 4 再做新旧网关双跑） |
+| 网关 token username 对齐 | 源码与实测确认：网关把 MAC 的 `_` 归一化为 `:`，token username 与 `device-id` 头一致 | 已闭环 |
 | udp_probe | 固件支持，网关 fork 未实现，设备回落 legacy | Phase 4 Rust 网关按契约 4.4 实现 |
 | 设备呼叫接口 | Python 调用 `/device/address-book/lookup`，Java 当前无对应路由 | Phase 2 修复 |
 | hello 采样率回显 | 服务端回显设备请求的 `audio_params`，但下行 TTS 实际用配置采样率编码，两者可能不一致 | Phase 1 用真机验证听感后决定修哪一侧 |
@@ -129,5 +136,5 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 
 1. 评审并冻结 `dazhi/协议契约.md`；后续破坏性变更必须先改契约与黄金向量。
 2. 把模拟器接入 Vue 3 迁移的契约测试（管理端 API 侧另建契约）。
-3. 在真实 ESP32 + 真实语音模型上完成双向往收音频验收（本地网关联调已通过）。
+3. 完成新旧网关双跑对比，作为 Phase 4 准入依据。
 4. 用 `device_simulator load` 在目标集群采集生产基线，作为 Phase 3 压测准入对照。
