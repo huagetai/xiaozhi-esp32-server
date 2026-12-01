@@ -1,0 +1,24 @@
+{
+  "started_at": "2026-12-01T14:56:49.079037+00:00",
+  "target": "ws://127.0.0.1:50409/xiaozhi/v1/",
+  "total": 500,
+  "concurrency": 50,
+  "elapsed_seconds": 0.909,
+  "success": 500,
+  "failed": 0,
+  "handshake_ms": {
+    "min": 42.94,
+    "avg": 73.26,
+    "p50": 75.47,
+    "p95": 86.43,
+    "p99": 87.95,
+    "max": 89.33
+  },
+  "errors": [],
+  "environment": {
+    "platform": "Windows-10-10.0.26100-SP0",
+    "python": "3.10.22",
+    "cpu_count": 28,
+    "note": "进程内服务端，未初始化模型组件；仅用于接入层回归对比，不代表生产容量"
+  }
+}

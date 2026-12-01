@@ -792,8 +792,13 @@ class ConnectionHandler:
         try:
             # 异步获取差异化配置
             await self._initialize_private_config_async()
-            # 在线程池中初始化组件
-            self.executor.submit(self._initialize_components)
+            # 连接可能在配置拉取期间已关闭（压测短连接会触发），此时不再提交初始化任务
+            executor = self.executor
+            if executor is not None:
+                try:
+                    executor.submit(self._initialize_components)
+                except RuntimeError:
+                    pass
         except Exception as e:
             self.logger.bind(tag=TAG).error(f"后台初始化失败: {e}")
 

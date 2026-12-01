@@ -52,7 +52,11 @@ async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
         format = audio_params.get("format")
         conn.logger.bind(tag=TAG).debug(f"客户端音频格式: {format}")
         conn.audio_format = format
-        conn.welcome_msg["audio_params"] = audio_params
+        # 采样率以服务端配置为准（下行 TTS 实际编码率），其余字段保持回显
+        conn.welcome_msg["audio_params"] = {
+            **audio_params,
+            "sample_rate": conn.sample_rate,
+        }
     features = msg_json.get("features")
     if features:
         conn.logger.bind(tag=TAG).debug(f"客户端特性: {features}")

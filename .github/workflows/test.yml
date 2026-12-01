@@ -31,7 +31,9 @@ jobs:
         working-directory: main/xiaozhi-server
         run: |
           pip install -r requirements.txt
-          pip install pytest pytest-asyncio freezegun
+          # cryptography 只给 device_simulator 的 UDP AES-CTR 黄金向量用，
+          # 不进 requirements.txt，避免给服务端加生产依赖
+          pip install pytest pytest-asyncio freezegun cryptography
       - name: Prepare test config
         working-directory: main/xiaozhi-server
         run: |
