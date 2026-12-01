@@ -132,24 +132,32 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 |---|---|
 | 契约文档评审通过 | 文档已交付，评审待进行 |
 | 模拟器跑通现有两种接入 | 通过：WS 直连、网关上游、MQTT+UDP 模拟器；实机 WS 与实机 MQTT+UDP 也已跑通 |
-| CI 全绿 | 工作流已更新，待实际 CI 运行确认 |
+| CI 全绿 | 通过（fork PR #1：Python / Java / Vue 全绿） |
 
-## 4. 未闭环与风险
+## 4. 协议决策与未闭环
+
+### 4.1 已决策（2026-12-01）
+
+1. **采样率回显**：服务端 hello 的 `audio_params.sample_rate` 以 `xiaozhi.audio_params.sample_rate` 为准；`format/channels/frame_duration` 保持回显客户端。代码与测试已更新。
+2. **udp_probe**：Phase 4 Rust 网关首发实现并声明 `features.udp_probe=true`；Node 网关保持 legacy，双跑期间按网关分组对比指标。
+3. **Java/Python OTA**：Phase 0 冻结两套凭据生成规则，设备必须原样使用同一响应里的 `client_id/username/password`；Phase 2 统一为一套算法（建议以 Java 全模块格式为准）并加共享契约测试。
+
+### 4.2 未闭环与风险
 
 | 项 | 说明 | 建议 |
 |---|---|---|
 | 真实网关联调 | 已完成模拟器 + 真实 ESP32-S3 的 WS/MQTT+UDP 全链路验证 | 无（Phase 4 再做新旧网关双跑） |
 | 网关 token username 对齐 | 源码与实测确认：网关把 MAC 的 `_` 归一化为 `:`，token username 与 `device-id` 头一致 | 已闭环 |
-| udp_probe | 固件支持，网关 fork 未实现，设备回落 legacy | Phase 4 Rust 网关按契约 4.4 实现 |
+| udp_probe | 决策：Phase 4 首发实现并声明；Node 网关 legacy | Phase 4 实现 + 黄金测试 |
 | 设备呼叫接口 | Python 调用 `/device/address-book/lookup`，Java 当前无对应路由 | Phase 2 修复 |
-| hello 采样率回显 | 服务端回显设备请求的 `audio_params`，但下行 TTS 实际用配置采样率编码，两者可能不一致 | Phase 1 用真机验证听感后决定修哪一侧 |
+| OTA 差异 | 决策：Phase 0 冻结两套实现，Phase 2 统一 | Phase 2 加共享契约测试 |
 | 基线环境 | 当前只有本地 Docker 部署，已按该形态采集 100/20 和 500/50 握手基线 | 未来上集群后再补生产基线 |
-| CI 实跑 | 本机无法触发 GitHub Actions | 提交后观察 `Tests` 工作流 |
 | SAST/SCA 未接入 | 存量依赖与代码告警会让新门禁长期红，Phase 0 只保留原有的 pytest/Maven/前端门禁 | Phase 2 安全改造时一并接入，先以报告模式运行 |
 
 ## 5. 下一步（Phase 1 输入）
 
 1. 评审并冻结 `dazhi/协议契约.md`；后续破坏性变更必须先改契约与黄金向量。
 2. 把模拟器接入 Vue 3 迁移的契约测试（管理端 API 侧另建契约）。
-3. 完成新旧网关双跑对比，作为 Phase 4 准入依据。
-4. 本地 Docker 上按 `device_simulator load` 回归；未来上集群后再采集生产基线。
+3. Phase 2 统一 Java/Python OTA 凭据生成，并加共享契约测试。
+4. Phase 4 实现并声明 `udp_probe`；完成新旧网关双跑对比。
+5. 本地 Docker 上按 `device_simulator load` 回归；未来上集群后再采集生产基线。

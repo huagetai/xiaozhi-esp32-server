@@ -181,9 +181,14 @@ class WsDeviceSimulator:
                 problems.append(f"transport={welcome.get('transport')}")
             if not welcome.get("session_id"):
                 problems.append("缺少 session_id")
-            if welcome.get("audio_params", {}).get("sample_rate") != self.audio_params["sample_rate"]:
-                problems.append("audio_params 未回显客户端参数")
-            record("hello", "fail" if problems else "pass", "; ".join(problems) or "session_id 已下发")
+            sample_rate = welcome.get("audio_params", {}).get("sample_rate")
+            if not sample_rate:
+                problems.append("缺少 audio_params.sample_rate")
+            record(
+                "hello",
+                "fail" if problems else "pass",
+                "; ".join(problems) or f"session_id 已下发, sample_rate={sample_rate}",
+            )
         except Exception as e:
             record("hello", "fail", repr(e))
             return results

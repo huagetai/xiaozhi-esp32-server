@@ -23,8 +23,9 @@ def test_hello_ping_abort_and_unknown_input(server):
             assert welcome["transport"] == "websocket"
             assert welcome["version"] == 1
             assert welcome["session_id"]
-            # 服务端 hello 回显客户端 audio_params
-            assert welcome["audio_params"]["sample_rate"] == 16000
+            # 采样率以服务端配置为准（测试配置 24000），不跟随客户端请求的 16000
+            assert welcome["audio_params"]["sample_rate"] == 24000
+            assert welcome["audio_params"]["format"] == "opus"
 
             pong = await device.ping()
             assert pong["type"] == "pong" and pong["timestamp"]
