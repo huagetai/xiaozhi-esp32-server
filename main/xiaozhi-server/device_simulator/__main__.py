@@ -79,7 +79,9 @@ def cmd_mqtt(args):
 
 
 def cmd_load(args):
-    result = asyncio.run(run_load(args.url, args.total, args.concurrency, args.timeout))
+    result = asyncio.run(
+        run_load(args.url, args.total, args.concurrency, args.timeout, args.device_id, args.secret)
+    )
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
@@ -117,6 +119,8 @@ def build_parser():
     p.add_argument("--total", type=int, default=100)
     p.add_argument("--concurrency", type=int, default=20)
     p.add_argument("--timeout", type=float, default=15)
+    p.add_argument("--device-id", help="已绑定设备的 MAC；全模块部署必须指定")
+    p.add_argument("--secret", help="服务端 server.secret / auth_key；开启认证时必须提供")
     p.add_argument("--out")
     p.set_defaults(func=cmd_load)
     return parser

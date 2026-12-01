@@ -58,6 +58,21 @@ python -m device_simulator load --url ws://127.0.0.1:8000/xiaozhi/v1/ \
 
 ### 1.4 压测基线
 
+当前唯一部署形态是本机 Docker 全模块（Python + manager-api + MySQL + Redis），没有生产集群。基线分两层：
+
+**部署基线（本地 Docker，真实鉴权 + manager-api 配置拉取）**
+
+| 连接 / 并发 | 成功 / 失败 | P50 | P95 | P99 | 总耗时 |
+|---|---|---|---|---|---|
+| 100 / 20 | 100 / 0 | 330.82 ms | 351.16 ms | 358.32 ms | 1.816 s |
+| 500 / 50 | 500 / 0 | 850.03 ms | 1045.68 ms | 1081.92 ms | 9.574 s |
+
+文件：`dazhi/baseline/ws-docker-baseline-100-2026-12-01.json`、`dazhi/baseline/ws-docker-baseline-500-2026-12-01.json`。
+
+口径：开发机 Windows 11 / 28 逻辑核 / Python 3.10.22；每连接使用同一已绑定设备 ID、独立 client-id 和 `server.secret` 生成的 token；每次握手包含鉴权、manager-api `agent-models` 查询和 hello，不触发 ASR/LLM/TTS 推理。
+
+**接入层基线（进程内服务端，无模型）**
+
 `dazhi/baseline/ws-baseline-2026-12-01.json`：
 
 | 指标 | 值 |
@@ -69,7 +84,7 @@ python -m device_simulator load --url ws://127.0.0.1:8000/xiaozhi/v1/ \
 | 握手时延 P99 | 87.95 ms |
 | 总耗时 | 0.909 s |
 
-**口径说明**：进程内服务端、未初始化 VAD/ASR/LLM/TTS，在开发机（Windows 11，28 逻辑核，Python 3.10.22）采集。该数据只用于后续接入层回归对比，不代表生产容量。生产环境基线需在目标集群按 `device_simulator load` 重新采集。
+该数据只用于接入层回归对比，不代表部署容量。
 
 ## 2. 验收证据
 
@@ -84,7 +99,7 @@ python -m device_simulator load --url ws://127.0.0.1:8000/xiaozhi/v1/ \
 | 真实 ESP32-S3 MQTT+UDP | 通过（同一设备重启 OTA 后走 MQTT：鉴权、MCP 6 个工具、UDP 上行、TTS 下行、ASR/LLM 全链路；用户确认设备实际出声） |
 | 进程内真服务端集成 | 通过（hello/ping/abort/listen/非法 JSON/MCP/网关 URL） |
 | CLI 全用例 | 8/8 通过 |
-| 压测基线 | 500/500 成功，已归档 |
+| 压测基线 | 本地 Docker 500/50 成功；P95 1045.68 ms，已归档 |
 
 本地执行记录：
 
@@ -128,7 +143,7 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 | udp_probe | 固件支持，网关 fork 未实现，设备回落 legacy | Phase 4 Rust 网关按契约 4.4 实现 |
 | 设备呼叫接口 | Python 调用 `/device/address-book/lookup`，Java 当前无对应路由 | Phase 2 修复 |
 | hello 采样率回显 | 服务端回显设备请求的 `audio_params`，但下行 TTS 实际用配置采样率编码，两者可能不一致 | Phase 1 用真机验证听感后决定修哪一侧 |
-| 生产基线 | 当前仅控制面基线 | 在目标集群重新采集并替换 `dazhi/baseline/` |
+| 基线环境 | 当前只有本地 Docker 部署，已按该形态采集 100/20 和 500/50 握手基线 | 未来上集群后再补生产基线 |
 | CI 实跑 | 本机无法触发 GitHub Actions | 提交后观察 `Tests` 工作流 |
 | SAST/SCA 未接入 | 存量依赖与代码告警会让新门禁长期红，Phase 0 只保留原有的 pytest/Maven/前端门禁 | Phase 2 安全改造时一并接入，先以报告模式运行 |
 
@@ -137,4 +152,4 @@ $ python -m device_simulator mqtt --endpoint 127.0.0.1:18883 \
 1. 评审并冻结 `dazhi/协议契约.md`；后续破坏性变更必须先改契约与黄金向量。
 2. 把模拟器接入 Vue 3 迁移的契约测试（管理端 API 侧另建契约）。
 3. 完成新旧网关双跑对比，作为 Phase 4 准入依据。
-4. 用 `device_simulator load` 在目标集群采集生产基线，作为 Phase 3 压测准入对照。
+4. 本地 Docker 上按 `device_simulator load` 回归；未来上集群后再采集生产基线。

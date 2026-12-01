@@ -7,9 +7,14 @@
 import argparse
 import asyncio
 import json
+import os
+import platform
+import sys
 import time
+import uuid
 from datetime import datetime, timezone
 
+from .protocol import generate_ws_token
 from .ws_device import WsDeviceSimulator
 
 
@@ -20,9 +25,17 @@ def _percentile(sorted_values, percent):
     return sorted_values[int(index)]
 
 
-async def one_connection(url, index, timeout):
+async def one_connection(url, index, timeout, device_id=None, secret=None):
     started = time.perf_counter()
-    simulator = WsDeviceSimulator(url, device_id=f"load-{index}", connect_timeout=timeout)
+    client_id = str(uuid.uuid4())
+    token = generate_ws_token(secret, client_id, device_id) if secret and device_id else None
+    simulator = WsDeviceSimulator(
+        url,
+        device_id=device_id or f"load-{index}",
+        client_id=client_id,
+        token=token,
+        connect_timeout=timeout,
+    )
     try:
         await simulator.connect()
         await simulator.send_hello(timeout=timeout)
@@ -33,12 +46,12 @@ async def one_connection(url, index, timeout):
         await simulator.close()
 
 
-async def run(url, total, concurrency, timeout):
+async def run(url, total, concurrency, timeout, device_id=None, secret=None):
     semaphore = asyncio.Semaphore(concurrency)
 
     async def bounded(index):
         async with semaphore:
-            return await one_connection(url, index, timeout)
+            return await one_connection(url, index, timeout, device_id, secret)
 
     started = time.perf_counter()
     outcomes = await asyncio.gather(*(bounded(i) for i in range(total)))
@@ -63,6 +76,11 @@ async def run(url, total, concurrency, timeout):
             "max": round(latencies[-1], 2) if latencies else None,
         },
         "errors": errors[:10],
+        "environment": {
+            "platform": platform.platform(),
+            "python": sys.version.split()[0],
+            "cpu_count": os.cpu_count(),
+        },
     }
 
 
@@ -72,10 +90,14 @@ def main(argv=None):
     parser.add_argument("--total", type=int, default=100)
     parser.add_argument("--concurrency", type=int, default=20)
     parser.add_argument("--timeout", type=float, default=15)
+    parser.add_argument("--device-id", help="已绑定设备的 MAC；全模块部署必须用真实设备 ID，否则 hello 会被绑定流程丢弃")
+    parser.add_argument("--secret", help="服务端 server.secret / auth_key；开启认证时必须提供")
     parser.add_argument("--out", help="基线 JSON 输出路径")
     args = parser.parse_args(argv)
 
-    result = asyncio.run(run(args.url, args.total, args.concurrency, args.timeout))
+    result = asyncio.run(
+        run(args.url, args.total, args.concurrency, args.timeout, args.device_id, args.secret)
+    )
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

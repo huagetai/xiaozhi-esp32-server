@@ -1,0 +1,23 @@
+{
+  "started_at": "2026-12-01T15:37:43.403119+00:00",
+  "target": "ws://192.168.0.100:8000/xiaozhi/v1/",
+  "total": 500,
+  "concurrency": 50,
+  "elapsed_seconds": 9.574,
+  "success": 500,
+  "failed": 0,
+  "handshake_ms": {
+    "min": 699.67,
+    "avg": 885.21,
+    "p50": 850.03,
+    "p95": 1045.68,
+    "p99": 1081.92,
+    "max": 1084.28
+  },
+  "errors": [],
+  "environment": {
+    "platform": "Windows-10-10.0.26100-SP0",
+    "python": "3.10.22",
+    "cpu_count": 28
+  }
+}
